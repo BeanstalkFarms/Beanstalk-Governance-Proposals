@@ -1,251 +1,138 @@
 # EBIP-19: Misc Bug Fixes 2
 
-Committed: October 13, 2024
+Executed on October 13, 2024 at 02:54 UTC on Arbitrum One.
 
----
-
-- [Submitter](#submitter)
-- [Summary](#summary)
-- [Links](#links)
-- [Problem](#problem)
-- [Solution](#solution)
-- [Contract Changes](#contract-changes)
-- [Beans Minted](#beans-minted)
-- [Effective](#effective)
-
-## Submitter
-
-Beanstalk Community Multisig
+**Submitter:** [Beanstalk Community Multisig (BCM)](https://docs.bean.money/almanac/protocol/glossary#beanstalk-community-multisig)
 
 ## Summary
 
-* Update Morning Auction and Generalized Convert to fetch the L2 block number;
-* Update `getAmountOut`  to return the correct value when Converting Unripe LP to Unripe Bean;
-* Upgrade the Gauge System to update Gauge Points and Seeds for whitelisted LP tokens regardless of the number of Beans in each Well;
-* Update the whitelisted Wells to use Multi Flow Pump v1.2.1, which properly resets the reserves in the Well when the reserves go from non-zero to zero; and
-* Update the whitelisted Wells that use the Constant Product 2 Well Function to use Constant Product 2 v1.2.1, which uses the `Math` library to increase precision in operations in the `calcRate` function.
+1. **Arbitrum block timing.** Use Arbitrum block numbers for the [Morning](https://docs.bean.money/almanac/protocol/glossary#morning) Auction and Generalized [Convert](https://docs.bean.money/almanac/protocol/glossary#convert) capacity.
+2. **Unripe Convert quotes.** Correct the quoted output for a Convert from [Unripe LP](https://docs.bean.money/almanac/protocol/glossary#unripe-assets) to Unripe Bean.
+3. **Seed Gauge updates.** Let the [Seed Gauge System](https://docs.bean.money/almanac/protocol/glossary#seed-gauge-system) update even when a whitelisted Well holds fewer than 1,000 [Beans](https://docs.bean.money/almanac/protocol/glossary#bean).
+4. **Pump reserve resets.** Upgrade whitelisted [Basin Wells](https://docs.basin.exchange/) to Multi Flow Pump v1.2.1 so their stored reserves reset correctly when liquidity goes to zero.
+5. **Constant Product rate precision.** Upgrade the applicable Wells to Constant Product 2 v1.2.1 so their rate calculation handles extreme reserve values.
 
 ## Links
 
-Per the process outlined in the [BCM Emergency Response Procedures](https://docs.bean.money/almanac/governance/beanstalk/bcm-process#emergency-response-procedures), the BCM can take swift action to protect Beanstalk in the event of a bug or security vulnerability.
+- [Implementation PR](https://github.com/BeanstalkFarms/Beanstalk/pull/1148)
+- [Implementation commit a26664dd64ca39bdc1db98355736363f29a9fc06](https://github.com/BeanstalkFarms/Beanstalk/commit/a26664dd64ca39bdc1db98355736363f29a9fc06)
+- [Diamond Cut Transaction](https://arbiscan.io/tx/0x83f77c3b44e76d3cd23472fc17da4641eadb35e270108ea3e2d9b58ac5c17765)
+- [Original EBIP-19](https://github.com/BeanstalkFarms/Beanstalk-Governance-Proposals/blob/5bc5fb2586572e3dc87f5347f4dfb17c0cf714f4/bip/ebip/ebip-19-misc-bug-fixes-2.md)
+- [Arbitrum block numbering](https://docs.arbitrum.io/arbitrum-essentials/arbitrum-vs-ethereum/block-numbers-and-time)
 
-- [EBIP-19 GitHub PR](https://github.com/BeanstalkFarms/Beanstalk/pull/1148)
-- GitHub Commit Hash: [a26664dd64ca39bdc1db98355736363f29a9fc06](https://github.com/BeanstalkFarms/Beanstalk/tree/a26664dd64ca39bdc1db98355736363f29a9fc06)
-- [Safe Transaction](https://app.safe.global/transactions/tx?safe=arb1:0xDd5b31E73dB1c566Ca09e1F1f74Df34913DaaF69&id=multisig_0xDd5b31E73dB1c566Ca09e1F1f74Df34913DaaF69_0x689c0612f67ac3f7e0e1ceb55eb689a4ba4b5dc9926b62d46c3db10295e474a2)
-- [Arbiscan Transaction](https://arbiscan.io/tx/0x83f77c3b44e76d3cd23472fc17da4641eadb35e270108ea3e2d9b58ac5c17765)
-- [Arweave](https://arweave.net/4KFyTAVBvD3IUz5AMxfBQnB6hf3JDJs0ftbCTAj5wDE)
+## Problems
 
-## Problem
+### 1. Arbitrum block timing
 
-The Morning Auction and Generalized Convert used `block.number` to determine how much time had passed and Convert capacity (the amount of assets that can be Converted within 1 L2 block), respectively. On Arbitrum, `block.number` returns the L1 block number rather than the latest block number on Arbitrum. As a result, the Morning Auction had been lasting longer than its intended duration (the entire Season) and the Convert capacity was accrued over multiple blocks rather a single block.
+Solidity’s `block.number` on Arbitrum tracked an approximate Ethereum block number. The Morning Auction could extend through an entire [Season](https://docs.bean.money/almanac/protocol/glossary#season), and Generalized Convert usage could be counted against the same capacity across multiple Arbitrum blocks.
 
-The `getAmountOut` view function is used in order to return the amount of tokens returned from a Convert. This function returned an incorrect value when attempting to fetch the amount returned from Converting Unripe LP to Unripe Bean.
+### 2. Unripe Convert quotes
 
-Previously, if a whitelisted Well had fewer than 1000 Beans, Beanstalk assumed manipulation was occurring in the Well. When this manipulation was detected, the LP Gauge System did not change the Gauge Points nor Seeds of any whitelisted LP token. This creates liveness issues when new Wells are whitelisted, such as in [BIP-50](https://arweave.net/ciB1dygmXmEjLSOWv5P1NhAf-4BhOcMCH1ZfJw5JmMs).
+The output getter quoted the wrong number of Unripe Beans for a Convert from Unripe LP.
 
-The Multi Flow Pump v1.2 (deployed for BIP-50) stored incorrect reserves when a Well went from non-zero to zero reserves.
+### 3. Seed Gauge updates
 
-The `calcRate` function in the Constant Product 2 Well Function failed when reserves were set to the max value.
+A whitelisted Well with fewer than 1,000 Beans could stop updates to [Gauge Points](https://docs.bean.money/almanac/protocol/glossary#gauge-points) and [Seeds](https://docs.bean.money/almanac/protocol/glossary#seeds) for every whitelisted LP token. This could happen when a newly whitelisted Well started with little liquidity.
 
-No funds were at risk as a result of these bugs.
+### 4. Pump reserve resets
 
-## Solution
+Multi Flow Pump v1.2 could retain incorrect reserve values after a Well went from positive reserves to zero.
 
-Update Morning Auction and Generalized Convert to fetch the L2 block number.
+### 5. Constant Product rate precision
 
-Update `getAmountOut`  to return the correct value when Converting Unripe LP to Unripe Bean.
+The Constant Product 2 rate calculation could fail at the maximum reserve value.
 
-Upgrade the Gauge System to update Gauge Points and Seeds for whitelisted LP tokens regardless of the number of Beans in each Well.
+## Solutions
 
-Update the whitelisted Wells to use Multi Flow Pump v1.2.1, which properly resets the reserves in the Well when the reserves go from non-zero to zero.
+### 1. Arbitrum block timing
 
-Update the whitelisted Wells that use the Constant Product 2 Well Function to use Constant Product 2 v1.2.1, which uses the `Math` library to increase precision in operations in the `calcRate` function.
+Measure the Morning Auction and Generalized Convert capacity using Arbitrum blocks. The auction advances on the chain where Farmers [Sow](https://docs.bean.money/almanac/protocol/glossary#sow), and Convert capacity is accounted for per Arbitrum block.
+
+### 2. Unripe Convert quotes
+
+Correct the read-only quote so it reports the expected Unripe Bean output for the requested Unripe LP input.
+
+### 3. Seed Gauge updates
+
+Remove the 1,000-Bean condition that froze the Gauge for all whitelisted LP tokens.
+
+### 4. Pump reserve resets
+
+Upgrade the Pump on each whitelisted Well to v1.2.1. Its stored reserves reset correctly when the Well’s reserves go to zero.
+
+### 5. Constant Product rate precision
+
+Use Constant Product 2 v1.2.1 in the whitelisted Wells that use the Constant Product 2 Well Function. Its rate calculation uses higher-precision arithmetic.
+
+## Rationale
+
+### 1. Arbitrum block timing
+
+Using the same block clock as the transactions gives Farmers the intended auction progression and prevents earlier Arbitrum blocks from consuming the capacity intended for a later block.
+
+### 2. Unripe Convert quotes
+
+A correct quote lets Farmers evaluate a Convert before submitting it.
+
+### 3. Seed Gauge updates
+
+A newly whitelisted or lightly funded Well should not freeze incentives for [Farmers](https://docs.bean.money/almanac/protocol/glossary#farmers) with [Deposits](https://docs.bean.money/almanac/protocol/glossary#deposit) in unrelated Wells.
+
+### 4. Pump reserve resets
+
+Resetting stored reserves gives subsequent oracle observations the correct starting state after liquidity returns.
+
+### 5. Constant Product rate precision
+
+A wider usable reserve range reduces rate-calculation failures in the Wells that depend on that calculation.
 
 ## Contract Changes
 
-### Initialization Contract
+### Initialization
 
-The `init` function on the following `InitMultiFlowPumpUpgrade` contract is called:
+The Diamond cut called `InitMultiFlowPumpUpgrade.init()` at [`0xF48B9F669EB7b40e46CDDCf04B1c6f07E2458C1F`](https://arbiscan.io/address/0xF48B9F669EB7b40e46CDDCf04B1c6f07E2458C1F#code). The initializer upgraded the whitelisted Wells, synced their reserves, and cleared the existing Well oracle snapshots. [Initializer source](https://github.com/BeanstalkFarms/Beanstalk/blob/a26664dd64ca39bdc1db98355736363f29a9fc06/protocol/contracts/beanstalk/init/InitMultFlowPumpUpgrade.sol)
 
-- [`0xF48B9F669EB7b40e46CDDCf04B1c6f07E2458C1F`](https://arbiscan.io/address/0xF48B9F669EB7b40e46CDDCf04B1c6f07E2458C1F#code)
+### Facet Changes
 
-### Season Facet
+| Facet | Action | Previous Implementation | New Implementation |
+| --- | --- | --- | --- |
+| `SeasonFacet` | Replace | [`0x40c8688969c91290311314fbB2f10156b43Fbe4B`](https://arbiscan.io/address/0x40c8688969c91290311314fbB2f10156b43Fbe4B#code) | [`0x64504c8b23350FEEebd5BB978633C0CfFfb9D536`](https://arbiscan.io/address/0x64504c8b23350FEEebd5BB978633C0CfFfb9D536#code) |
+| `SeasonGettersFacet` | Add and replace selectors | [`0xfe15fe467d06Ce19d20709eAE9E24B3bD8309132`](https://arbiscan.io/address/0xfe15fe467d06Ce19d20709eAE9E24B3bD8309132#code) | [`0xdB9882aaAC47Fc1D62942951311704FDDf531ebd`](https://arbiscan.io/address/0xdB9882aaAC47Fc1D62942951311704FDDf531ebd#code) |
+| `ConvertFacet` | Replace | [`0x242A339C73d3b373a91C157865B36a1480ec3b09`](https://arbiscan.io/address/0x242A339C73d3b373a91C157865B36a1480ec3b09#code) | [`0xcE333Cc99C477A7d96FDe73905e0B3576e86b321`](https://arbiscan.io/address/0xcE333Cc99C477A7d96FDe73905e0B3576e86b321#code) |
+| `ConvertGettersFacet` | Add and replace selectors | [`0x999A04B54a386b1C68A9Be926AF0200F2C49A47A`](https://arbiscan.io/address/0x999A04B54a386b1C68A9Be926AF0200F2C49A47A#code) | [`0x6eF9cC52Eb37e0dE9592960c0c894a1000ac7dDf`](https://arbiscan.io/address/0x6eF9cC52Eb37e0dE9592960c0c894a1000ac7dDf#code) |
+| `PipelineConvertFacet` | Replace | [`0x6B1B5E5cef71f0cC65d32B67D8794F58faD491a3`](https://arbiscan.io/address/0x6B1B5E5cef71f0cC65d32B67D8794F58faD491a3#code) | [`0xA047EAD9719dE8B030a10dd3d152518db7cf0099`](https://arbiscan.io/address/0xA047EAD9719dE8B030a10dd3d152518db7cf0099#code) |
+| `FieldFacet` | Replace | [`0xa9085918d5632EA12BA91709F819B800fa8B3726`](https://arbiscan.io/address/0xa9085918d5632EA12BA91709F819B800fa8B3726#code) | [`0xa80A1F63bb8d5cece044E4e12480dB3930E9885C`](https://arbiscan.io/address/0xa80A1F63bb8d5cece044E4e12480dB3930E9885C#code) |
 
-The following `SeasonFacet` is being removed from Beanstalk:
+### Other Contract / Parameter Changes
 
-- [`0x40c8688969c91290311314fbB2f10156b43Fbe4B`](https://arbiscan.io/address/0x40c8688969c91290311314fbB2f10156b43Fbe4B#code)
+- Set the Pump on each whitelisted Well to Multi Flow Pump v1.2.1 at [`0xBA150002660BbCA20675D1C1535Cd76C98A95b13`](https://arbiscan.io/address/0xBA150002660BbCA20675D1C1535Cd76C98A95b13#code).
+- Set the applicable Well Functions to Constant Product 2 v1.2.1 at [`0xBA15000450Bf6d48ec50BD6327A9403E401b72b4`](https://arbiscan.io/address/0xBA15000450Bf6d48ec50BD6327A9403E401b72b4#code). BEAN:USDC and BEAN:USDT retained their previous Well Functions.
 
-The following `SeasonFacet` is added to Beanstalk:
+**Linked libraries**
 
-- [`0x64504c8b23350FEEebd5BB978633C0CfFfb9D536`](https://arbiscan.io/address/0x64504c8b23350FEEebd5BB978633C0CfFfb9D536#code)
+| Library | Previous Implementation | New Implementation | Used By |
+| --- | --- | --- | --- |
+| `LibConvert` | [`0xB6acd16B4bF6839787883CE37a913ac1074349e2`](https://arbiscan.io/address/0xB6acd16B4bF6839787883CE37a913ac1074349e2#code) | [`0x86525498Ec15788410D42c77F960560eAcbFa8BB`](https://arbiscan.io/address/0x86525498Ec15788410D42c77F960560eAcbFa8BB#code) | `ConvertFacet` |
+| `LibEvaluate` | [`0x67e6CCB95f0Bd4a221A1A32981417e4e3fbf176f`](https://arbiscan.io/address/0x67e6CCB95f0Bd4a221A1A32981417e4e3fbf176f#code) | [`0x1cD310F1146B7251155e70978dC08987537D6181`](https://arbiscan.io/address/0x1cD310F1146B7251155e70978dC08987537D6181#code) | `SeasonFacet` |
+| `LibFlood` | [`0xa5fD2aaD3308A246bF219e8DA228EB86b8947A23`](https://arbiscan.io/address/0xa5fD2aaD3308A246bF219e8DA228EB86b8947A23#code) | [`0x2A6A6bBD632834A9190585474E1855f6423E0EF4`](https://arbiscan.io/address/0x2A6A6bBD632834A9190585474E1855f6423E0EF4#code) | `SeasonFacet` |
+| `LibGauge` | [`0x02960251E6d2Ef0cCD79Ad1927065F55132aC717`](https://arbiscan.io/address/0x02960251E6d2Ef0cCD79Ad1927065F55132aC717#code) | [`0x2A02A8309259DB449A7c057fA39928054FB2F3A0`](https://arbiscan.io/address/0x2A02A8309259DB449A7c057fA39928054FB2F3A0#code) | `SeasonFacet` |
+| `LibGerminate` | [`0x89c115109a3e91FCF9f31091AF7698F21681c0DF`](https://arbiscan.io/address/0x89c115109a3e91FCF9f31091AF7698F21681c0DF#code) | [`0x9B06BDDAb21efAC326856b64FA8338c3cEd83aD0`](https://arbiscan.io/address/0x9B06BDDAb21efAC326856b64FA8338c3cEd83aD0#code) | `SeasonFacet` |
+| `LibIncentive` | [`0xE2f050E289dD79477a0d98DFffF90e4210E4caA7`](https://arbiscan.io/address/0xE2f050E289dD79477a0d98DFffF90e4210E4caA7#code) | [`0x16FB90Cc743bdA7c9eC6d5360Bb4a313D2B1e03D`](https://arbiscan.io/address/0x16FB90Cc743bdA7c9eC6d5360Bb4a313D2B1e03D#code) | `SeasonFacet` |
+| `LibLockedUnderlying` | [`0x8968BF3c83Cb25830d34Ac3065453460AdB9002D`](https://arbiscan.io/address/0x8968BF3c83Cb25830d34Ac3065453460AdB9002D#code) | [`0x960A34B731038e17aE19Af3ABC244faFe7daD52E`](https://arbiscan.io/address/0x960A34B731038e17aE19Af3ABC244faFe7daD52E#code) | `SeasonGettersFacet` |
+| `LibPipelineConvert` | [`0x08ACB7258a3DBCa0f040BD2c5f07E97b247fA030`](https://arbiscan.io/address/0x08ACB7258a3DBCa0f040BD2c5f07E97b247fA030#code) | [`0xF8510300189B2E8c636FFF3e9aD02E62EE9727D7`](https://arbiscan.io/address/0xF8510300189B2E8c636FFF3e9aD02E62EE9727D7#code) | `ConvertFacet`, `PipelineConvertFacet` |
+| `LibShipping` | [`0xE20d32dB7Dd34D86b0704EB32841920Fc40970B8`](https://arbiscan.io/address/0xE20d32dB7Dd34D86b0704EB32841920Fc40970B8#code) | [`0x007BcddCa929BBEcF8347F68A0Bc6CBe3c827102`](https://arbiscan.io/address/0x007BcddCa929BBEcF8347F68A0Bc6CBe3c827102#code) | `SeasonFacet` |
+| `LibSilo` | [`0xdDe5EF030cC400EF2Ea7c37f0819b59217F6bb34`](https://arbiscan.io/address/0xdDe5EF030cC400EF2Ea7c37f0819b59217F6bb34#code) | [`0x6a9B79Dda38515B3f77c3eF5bF6CFeE030cf91a8`](https://arbiscan.io/address/0x6a9B79Dda38515B3f77c3eF5bF6CFeE030cf91a8#code) | `ConvertFacet`, `PipelineConvertFacet` |
+| `LibTokenSilo` | [`0x6C5860E9Fc6B35cfe3C98A4f5Aa686C7cf9F7981`](https://arbiscan.io/address/0x6C5860E9Fc6B35cfe3C98A4f5Aa686C7cf9F7981#code) | [`0xe901471329A7F3FC4BB8DB10dF285F602BaE2A18`](https://arbiscan.io/address/0xe901471329A7F3FC4BB8DB10dF285F602BaE2A18#code) | `ConvertFacet`, `PipelineConvertFacet` |
+| `LibWellMinting` | [`0x2487387F67c2FF45C4222A1CfB56BE8b34571ABD`](https://arbiscan.io/address/0x2487387F67c2FF45C4222A1CfB56BE8b34571ABD#code) | [`0xA2c2Ba13a982E0eA189dE687e820a22205971E82`](https://arbiscan.io/address/0xA2c2Ba13a982E0eA189dE687e820a22205971E82#code) | `SeasonFacet`, `SeasonGettersFacet` |
 
-#### `SeasonFacet` Function Changes
+### Function Changes
 
-| Name                                   | Selector     | Action    | Type  | New Functionality |
-|:---------------------------------------|:-------------|:----------|:------|:------------------|
-| `getShipmentRoutes`                    | `0xfd497a68` | Replace   | Write |                   |
-| `setShipmentRoutes`                    | `0xf1e2dfb0` | Replace   | Read  |                   |
-| `gm`                                   | `0x64ee4b80` | Replace   | Write |  ✓                |
-| `seasonTime`                           | `0xca7b7d7b` | Replace   | Read  |                   |
-| `sunrise`                              | `0xfc06d2a6` | Replace   | Write |  ✓                |
-
-### Season Getters Facet
-
-The following `SeasonGettersFacet` is being removed from Beanstalk:
-
-- [`0xfe15fe467d06Ce19d20709eAE9E24B3bD8309132`](https://arbiscan.io/address/0xfe15fe467d06Ce19d20709eAE9E24B3bD8309132#code)
-
-The following `SeasonGettersFacet` is added to Beanstalk:
-
-- [`0xdB9882aaAC47Fc1D62942951311704FDDf531ebd`](https://arbiscan.io/address/0xdB9882aaAC47Fc1D62942951311704FDDf531ebd#code)
-
-#### `SeasonGettersFacet` Function Changes
-
-| Name                                     | Selector     | Action    | Type  | New Functionality |
-|:-----------------------------------------|:-------------|:----------|:------|:------------------|
-| `cumulativeCurrentDeltaB`                | `0x89a218d2` | Replace   | Read  |                   |
-| `getAbsBeanToMaxLpRatioChangeFromCaseId` | `0xe53b479e` | Replace   | Read  |                   |
-| `getAbsTemperatureChangeFromCaseId`      | `0x3cee5dea` | Replace   | Read  |                   |
-| `getCaseData`                            | `0x8097f0ca` | Replace   | Read  |                   |
-| `getCases`                               | `0x065cb594` | Replace   | Read  |                   |
-| `getChangeFromCaseId`                    | `0x43e0156a` | Replace   | Read  |                   |
-| `getDeltaPodDemandLowerBound`            | `0x57801d87` | Replace   | Read  |                   |
-| `getDeltaPodDemandUpperBound`            | `0x70fd1b06` | Replace   | Read  |                   |
-| `getEvaluationParameters`                | `0xda61af62` | Replace   | Read  |                   |
-| `getExcessivePriceThreshold`             | `0x44fb7cc3` | Replace   | Read  |                   |
-| `getLpToSupplyRatioUpperBound`           | `0x1eedbfbb` | Replace   | Read  |                   |
-| `getLpToSupplyRatioOptimal`              | `0x1f48a553` | Replace   | Read  |                   |
-| `getLpToSupplyRatioLowerBound`           | `0x11a8d895` | Replace   | Read  |                   |
-| `getMaxBeanMaxLpGpPerBdvRatio`           | `0xab843b34` | Replace   | Read  |                   |
-| `getMinBeanMaxLpGpPerBdvRatio`           | `0xb3c39ce5` | Replace   | Read  |                   |
-| `getPodRateLowerBound`                   | `0xfd6d1483` | Replace   | Read  |                   |
-| `getPodRateOptimal`                      | `0xdd9330d2` | Replace   | Read  |                   |
-| `getPodRateUpperBound`                   | `0x08fa96d3` | Replace   | Read  |                   |
-| `getRelBeanToMaxLpRatioChangeFromCaseId` | `0x35870a7a` | Replace   | Read  |                   |
-| `getRelTemperatureChangeFromCaseId`      | `0x4d65f762` | Replace   | Read  |                   |
-| `getSeasonStruct`                        | `0x738ad142` | Replace   | Read  |                   |
-| `getSeasonTimestamp`                     | `0xf07f0760` | Replace   | Read  |                   |
-| `getTargetSeasonsToCatchUp`              | `0xcb677411` | Replace   | Read  |                   |
-| `getWellsByDeltaB`                       | `0xbf170533` | Replace   | Read  |                   |
-| `poolCurrentDeltaB`                      | `0x8223eac8` | Replace   | Read  |                   |
-| `abovePeg`                               | `0x2a27c499` | Replace   | Read  |                   |
-| `getLargestLiqWell`                      | `0xd1943f7f` | Replace   | Read  |                   |
-| `getTotalUsdLiquidity`                   | `0xbbf459a7` | Replace   | Read  |                   |
-| `getTotalWeightedUsdLiquidity`           | `0xf788b47c` | Replace   | Read  |                   |
-| `getTwaLiquidityForWell`                 | `0xa13a3742` | Replace   | Read  |                   |
-| `getWeightedTwaLiquidityForWell`         | `0x93c9e531` | Replace   | Read  |                   |
-| `l2BlockNumber`                          | `0x8b85902b` | Replace   | Read  |   ✓               |
-| `paused`                                 | `0x5c975abb` | Replace   | Read  |                   |
-| `plentyPerRoot`                          | `0x3fccd20c` | Replace   | Read  |                   |
-| `poolDeltaB`                             | `0x471bcdbe` | Replace   | Read  |                   |
-| `rain`                                   | `0x43def26e` | Replace   | Read  |                   |
-| `season`                                 | `0xc50b0fb0` | Replace   | Read  |                   |
-| `sunriseBlock`                           | `0x3b2ecb70` | Replace   | Read  |                   |
-| `time`                                   | `0x16ada547` | Replace   | Read  |                   |
-| `totalDeltaB`                            | `0x06c499d8` | Replace   | Read  |                   |
-| `weather`                                | `0x686b6159` | Replace   | Read  |                   |
-| `wellOracleSnapshot`                     | `0x597490c0` | Replace   | Read  |                   |
-
-### Convert Facet
-
-The following `ConvertFacet` is being removed from Beanstalk:
-
-- [`0x242A339C73d3b373a91C157865B36a1480ec3b09`](https://arbiscan.io/address/0x242A339C73d3b373a91C157865B36a1480ec3b09#code)
-
-The following `ConvertFacet` is added to Beanstalk:
-
-- [`0xcE333Cc99C477A7d96FDe73905e0B3576e86b321`](https://arbiscan.io/address/0xcE333Cc99C477A7d96FDe73905e0B3576e86b321#code)
-
-#### `ConvertFacet` Function Changes
-
-| Name                                   | Selector     | Action  | Type  | New Functionality |
-|:---------------------------------------|:-------------|:--------|:------|:------------------|
-| `convert`                              | `0xb362a6e8` | Add     | Write |  ✓                |
-
-### Convert Getters Facet
-
-The following `ConvertGettersFacet` is being removed from Beanstalk:
-
-- [`0x999A04B54a386b1C68A9Be926AF0200F2C49A47A`](https://arbiscan.io/address/0x999A04B54a386b1C68A9Be926AF0200F2C49A47A#code)
-
-The following `ConvertGettersFacet` is added to Beanstalk:
-
-- [`0x6eF9cC52Eb37e0dE9592960c0c894a1000ac7dDf`](https://arbiscan.io/address/0x6eF9cC52Eb37e0dE9592960c0c894a1000ac7dDf#code)
-
-#### `ConvertGettersFacet` Function Changes
-
-| Name                                   | Selector     | Action    | Type  | New Functionality |
-|:---------------------------------------|:-------------|:----------|:------|:------------------|
-| `calculateDeltaBFromReserves`          | `0xd052f0d5` | Replace   | Read  |                   |
-| `calculateStalkPenalty`                | `0xb325d2ef` | Replace   | Read  |                   |
-| `cappedReservesDeltaB`                 | `0x6842f2b3` | Replace   | Read  |                   |
-| `getAmountOut`                         | `0x4aa06652` | Replace   | Read  |                   |
-| `getMaxAmountIn`                       | `0x24dd285c` | Replace   | Read  |                   |
-| `getOverallConvertCapacity`            | `0xf66d5589` | Replace   | Read  |  ✓                |
-| `getWellConvertCapacity`               | `0xb905065b` | Replace   | Read  |  ✓                |
-| `getUsedConvertCapacity`               | `0xb8ff0f01` | Add       | Read  |  ✓                |
-| `overallCappedDeltaB`                  | `0x3e8b56f1` | Replace   | Read  |                   |
-| `overallCurrentDeltaB`                 | `0xb267ea07` | Replace   | Read  |                   |
-| `scaledDeltaB`                         | `0x24568abf` | Replace   | Read  |                   |
-
-### Pipeline Convert Facet
-
-The following `PipelineConvertFacet` is being removed from Beanstalk:
-
-- [`0x6B1B5E5cef71f0cC65d32B67D8794F58faD491a3`](https://arbiscan.io/address/0x6B1B5E5cef71f0cC65d32B67D8794F58faD491a3#code)
-
-The following `PipelineConvertFacet` is added to Beanstalk:
-
-- [`0xA047EAD9719dE8B030a10dd3d152518db7cf0099`](https://arbiscan.io/address/0xA047EAD9719dE8B030a10dd3d152518db7cf0099#code)
-
-#### `PipelineConvertFacet` Function Changes
-
-| Name                                   | Selector     | Action    | Type  | New Functionality |
-|:---------------------------------------|:-------------|:----------|:------|:------------------|
-| `pipelineConvert`                      | `0xbb25c1c2` | Replace   | Write |   ✓               |
-
-### Field Facet
-
-The following `FieldFacet` is being removed from Beanstalk:
-
-- [`0xa9085918d5632EA12BA91709F819B800fa8B3726`](https://arbiscan.io/address/0xa9085918d5632EA12BA91709F819B800fa8B3726#code)
-
-The following `FieldFacet` is added to Beanstalk:
-
-- [`0xa80A1F63bb8d5cece044E4e12480dB3930E9885C`](https://arbiscan.io/address/0xa80A1F63bb8d5cece044E4e12480dB3930E9885C#code)
-
-#### `FieldFacet` Function Changes
-
-| Name                                   | Selector     | Action    | Type  | New Functionality |
-|:---------------------------------------|:-------------|:----------|:------|:------------------|
-| `activeField`                          | `0xd1eba544` | Replace   | Read  |                   |
-| `addField`                             | `0xb94e871c` | Replace   | Write |                   |
-| `balanceOfPods`                        | `0x9a337c1d` | Replace   | Read  |                   |
-| `fieldCount`                           | `0xbb485bbd` | Replace   | Read  |                   |
-| `getPlotIndexesFromAccount`            | `0x253fcfb5` | Replace   | Read  |                   |
-| `getPlotsFromAccount`                  | `0x91b24284` | Replace   | Read  |                   |
-| `isHarvesting`                         | `0x4bea67c4` | Replace   | Read  |                   |
-| `setActiveField`                       | `0x057c571b` | Replace   | Write |                   |
-| `totalHarvestableForActiveField`       | `0x237dbac5` | Replace   | Read  |                   |
-| `harvest`                              | `0xe9bbb033` | Replace   | Write |                   |
-| `harvestableIndex`                     | `0xb511654d` | Replace   | Read  |                   |
-| `maxTemperature`                       | `0x7907091f` | Replace   | Read  |                   |
-| `plot`                                 | `0x9ee7ea12` | Replace   | Read  |                   |
-| `podIndex`                             | `0xccda40b9` | Replace   | Read  |                   |
-| `remainingPods`                        | `0x56ba3e24` | Replace   | Read  |                   |
-| `sow`                                  | `0x32ab68ce` | Replace   | Write |                   |
-| `sowWithMin`                           | `0x553030d0` | Replace   | Write |                   |
-| `temperature`                          | `0xadccea12` | Replace   | Read  |                   |
-| `totalHarvestable`                     | `0x2e76f597` | Replace   | Read  |                   |
-| `totalHarvested`                       | `0x352525a6` | Replace   | Read  |                   |
-| `totalPods`                            | `0xf1e0a211` | Replace   | Read  |                   |
-| `totalSoil`                            | `0x3285008a` | Replace   | Read  |                   |
-| `totalUnharvestable`                   | `0xf29ffe94` | Replace   | Read  |                   |
+- Updated the auction and Convert capacity accounting to use the Arbitrum block number. Updated the relevant capacity getters, including `getOverallConvertCapacity` and `getWellConvertCapacity`, and added `l2BlockNumber` and `getUsedConvertCapacity`.
+- Corrected `getAmountOut` for a Convert from Unripe LP to Unripe Bean.
+- Removed the low-Bean condition that stopped updates to Gauge Points and Seeds across Wells.
+- Updated the Well configuration to use the new Pump and, where applicable, the new Constant Product 2 implementation. The latter updated the arithmetic in `calcRate`.
+- The `SeasonFacet` cut also repointed `getShipmentRoutes`, a read function, and `setShipmentRoutes`, a write function. [Historical implementation](https://github.com/BeanstalkFarms/Beanstalk/blob/a26664dd64ca39bdc1db98355736363f29a9fc06/protocol/contracts/beanstalk/sun/SeasonFacet/Distribution.sol#L32-L45)
 
 ## Beans Minted
 
-None.
-
-## Effective
-
-Effective immediately upon commitment, which has already happened.
+None as part of the upgrade.
