@@ -11,7 +11,6 @@ This is a repository of past Beanstalk governance proposals. You can read more a
 - [Beanstalk Operations Proposal](bop/) (BOP)
 - [Beanstalk Farms Committee Proposal](bfcp/) (BFCP)
 - [Beanstalk Farms Budget Proposal](bfbp/) (BFBP)
-- [Beanstalk Immunefi Response](bir/) (BIR)
 - [Bean Sprout Proposal](bsp/) (BSP)
 - [BeaNFT Proposal](bnp/) (BNP)
 
@@ -21,5 +20,6 @@ This is a repository of past Beanstalk governance proposals. You can read more a
 - [Beanstalk Development Proposal](bdp/) (BDP)
 - [Beanstalk Farms Proposal](bfp/) (BFP)
 - [Beanstalk Farms Retroactive Payment Proposal](bfrpp/) (BFRPP)
+- [Beanstalk Immunefi Response](bir/) (BIR)
 - [Beanstalk Marketing Proposal](bmp/) (BMP)
 - [Beanstalk Pause Proposal](bpp/) (BPP)
